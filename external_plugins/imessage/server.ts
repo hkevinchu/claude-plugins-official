@@ -591,22 +591,33 @@ mcp.setNotificationHandler(
       `${tool_name}: ${description}\n` +
       preview +
       `Reply "yes ${request_id}" to allow or "no ${request_id}" to deny.`
-    const targets = new Set<string>()
-    for (const h of SELF) {
-      for (const { guid } of qChatsForHandle.all(h)) targets.add(guid)
+    // Pick a single self-DM target. Sending to every self-chat (e.g. one
+    // per email handle and per phone number) creates duplicate
+    // notifications on the phone and gives the echo filter parallel races
+    // where a missed match leaks into channel events. iMessage syncs the
+    // selected thread across devices, so one target suffices.
+    // Prefer email handles — they're stable across phone-number changes.
+    const ordered = [...SELF].sort((a, b) => {
+      const aEmail = a.includes('@')
+      const bEmail = b.includes('@')
+      if (aEmail !== bEmail) return aEmail ? -1 : 1
+      return a < b ? -1 : a > b ? 1 : 0
+    })
+    let target: string | undefined
+    for (const h of ordered) {
+      const row = qChatsForHandle.all(h)[0]
+      if (row) { target = row.guid; break }
     }
-    if (targets.size === 0) {
+    if (!target) {
       process.stderr.write(
         `imessage channel: permission_request ${request_id} not relayed — no self-chat found. ` +
         `Send yourself an iMessage to create one.\n`,
       )
       return
     }
-    for (const guid of targets) {
-      const err = sendText(guid, text)
-      if (err) {
-        process.stderr.write(`imessage channel: permission_request send to ${guid} failed: ${err}\n`)
-      }
+    const err = sendText(target, text)
+    if (err) {
+      process.stderr.write(`imessage channel: permission_request send to ${target} failed: ${err}\n`)
     }
   },
 )
