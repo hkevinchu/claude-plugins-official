@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "claude-plugins-kevin",
+  "name": "kevin-plugins",
   "description": "Personal fork of anthropics/claude-plugins-official with local patches (e.g. iMessage permission-relay single-target).",
   "owner": {
     "name": "Kevin RisonChu",
